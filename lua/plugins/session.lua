@@ -1,10 +1,13 @@
---- Derived from mini.sessions' own state, so deletions done elsewhere (e.g. on worktree removal) are reflected
+--- Derived from mini.sessions' own state, so deletions done elsewhere are reflected
 --- @return string|nil
 local current_session = function()
   return vim.v.this_session ~= '' and vim.fn.fnamemodify(vim.v.this_session, ':t') or nil
 end
 
-local names_by_modify_time = function(sessions)
+local WORKTREE_ICON = ' '
+
+--- @param sessions table<string, { name: string, path: string, modify_time: number }>
+local sessions_by_modify_time = function(sessions)
   local session_metas = vim
     .iter(vim.tbl_values(sessions))
     :filter(function(session)
@@ -16,30 +19,47 @@ local names_by_modify_time = function(sessions)
     return a.modify_time > b.modify_time
   end)
 
-  return vim
-    .iter(session_metas)
-    :map(function(session)
-      return session.name
-    end)
-    :totable()
+  return session_metas
 end
 
 --- @param action "read"|"delete"
 local read_or_delete = function(action)
   local ms = require 'mini.sessions'
-  local sorted_session_names = names_by_modify_time(ms.detected)
-  local current = current_session()
-  local current_session_name = current ~= nil and ' (current: ' .. current .. ')' or ''
-  local is_worktree = require('session-worktree').is_worktree
+  local ws = require 'worktree-sessions'
+  ws.prune_stale()
 
-  vim.ui.select(sorted_session_names, {
-    prompt = 'Select session to ' .. action .. current_session_name,
-    format_item = function(name)
-      return is_worktree(ms.detected[name]) and name .. ' ' or name
+  local items = vim
+    .iter(sessions_by_modify_time(ms.detected))
+    :map(function(session)
+      local label, is_worktree = ws.label(session)
+      return { session = session.name, text = (is_worktree and WORKTREE_ICON or '') .. label }
+    end)
+    :totable()
+
+  if action == 'read' then
+    for _, dir in ipairs(ws.unopened()) do
+      table.insert(items, { dir = dir, text = WORKTREE_ICON .. ws.dir_label(dir) .. ' (new)' })
+    end
+  end
+
+  local current = current_session()
+  local current_label = current and ms.detected[current] and ws.label(ms.detected[current]) or current
+  local current_suffix = current_label ~= nil and ' (current: ' .. current_label .. ')' or ''
+
+  vim.ui.select(items, {
+    prompt = 'Select session to ' .. action .. current_suffix,
+    format_item = function(item)
+      return item.text
     end,
-  }, function(session)
-    if session then
-      ms[action](session)
+  }, function(item)
+    if not item then
+      return
+    end
+
+    if item.dir then
+      ws.open(item.dir)
+    else
+      ms[action](item.session)
     end
   end)
 end
@@ -53,11 +73,6 @@ return {
       autoread = true,
       autowrite = true,
       hooks = {
-        pre = {
-          delete = function(session)
-            require('session-worktree').remove(session)
-          end,
-        },
         post = {
           read = function()
             vim.api.nvim_exec_autocmds('User', {
@@ -92,13 +107,6 @@ return {
           require('mini.sessions').read(session_name)
         end,
         desc = 'Create & switch to',
-      },
-      {
-        '<Leader>sw',
-        function()
-          require('session-worktree').create()
-        end,
-        desc = 'Create with a worktree',
       },
       {
         '<Leader>qr',

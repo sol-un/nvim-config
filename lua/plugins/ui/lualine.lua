@@ -20,11 +20,6 @@ return {
       lualine_a = { 'mode' },
       lualine_b = {
         { 'branch', icon = '', fmt = truncate_string },
-        {
-          require('utils').get_cwd_name,
-          icon = '',
-          fmt = truncate_string,
-        },
       },
       lualine_c = {
         { 'navic', color_correction = 'dynamic' },
