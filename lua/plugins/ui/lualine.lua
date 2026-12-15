@@ -1,4 +1,4 @@
-local TRUNCATE_LENGTH = 21
+local TRUNCATE_LENGTH = 26
 local function truncate_string(str)
   if #str < TRUNCATE_LENGTH then
     return str
