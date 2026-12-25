@@ -20,6 +20,7 @@ return {
         keep_current_open = true,
         draft_mode = true,
         tree_type = 'by_file_name',
+        blacklist = { 'svc_kiss' },
       },
       reviewer_settings = {
         jump_with_no_diagnostics = true,
