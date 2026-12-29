@@ -7,6 +7,32 @@ require('which-key').add {
     desc = 'File tree',
     icon = '󰙅',
   },
+  {
+    '<Leader>E',
+    function()
+      local path = vim.api.nvim_buf_get_name(0)
+      if path == '' or vim.bo.buftype ~= '' or not vim.uv.fs_stat(path) then
+        vim.notify('Current buffer is not a file on disk', vim.log.levels.WARN)
+        return
+      end
+
+      local utils = require 'utils'
+      if utils.is_mac() then
+        vim.system { 'open', '-R', path }
+      elseif utils.is_windows() then
+        vim.system { 'explorer', '/select,' .. path }
+      elseif utils.is_wsl() then
+        local win_path = vim.trim(vim.system({ 'wslpath', '-w', path }):wait().stdout or '')
+        vim.system { 'explorer.exe', '/select,' .. win_path }
+      else
+        utils.dbus_show_item(path, function()
+          vim.ui.open(vim.fs.dirname(path))
+        end)
+      end
+    end,
+    desc = 'Reveal in file manager',
+    icon = '',
+  },
   { '<Leader>f', group = 'Find' },
   {
     '<Leader>,',
